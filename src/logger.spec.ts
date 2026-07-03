@@ -422,4 +422,36 @@ describe('@tinkoff/logger', () => {
       expect(reporter.log).toMatchLog('test7-1', 'l-3');
     });
   });
+
+  // On a disabled level with no emitLevels reporter, log() bails out before
+  // createLogObj, so the filter is never called — that's what we assert (a proxy
+  // for "logObj was not built").
+  describe('early-out on a disabled level (no logObj built)', () => {
+    it('disabled level, no emitLevels reporter → filter is not called', () => {
+      const filter = { filter: jest.fn(() => true) };
+      const logger = new Logger({
+        name: '',
+        level: 'error',
+        filters: [filter],
+        reporters: [{ log: jest.fn() }],
+      });
+
+      logger.info('below-threshold'); // info(30) > error(10) → level is disabled
+
+      expect(filter.filter).not.toHaveBeenCalled();
+    });
+
+    it('disabled level but an emitLevels reporter → log is still delivered', () => {
+      const emitReporter = { emitLevels: { info: true }, log: jest.fn() };
+      const logger = new Logger({
+        name: '',
+        level: 'error',
+        reporters: [emitReporter],
+      });
+
+      logger.info('below-threshold');
+
+      expect(emitReporter.log).toHaveBeenCalled();
+    });
+  });
 });

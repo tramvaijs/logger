@@ -247,12 +247,28 @@ class Logger implements LoggerInterface {
     };
   }
 
-  private log(level: number, args: LogArgs) {
-    let logObj: LogObj;
-
-    if (!logObj) {
-      logObj = this.createLogObj(level, args);
+  private hasEmitLevelsReporter(): boolean {
+    for (const reporter of this.reporters) {
+      if (reporter.emitLevels) {
+        return true;
+      }
     }
+
+    return false;
+  }
+
+  private log(level: number, args: LogArgs) {
+    const emitLevelCheckFailed = level > (this.level ?? Logger.level);
+
+    // Level didn't pass → the log would only reach reporters with emitLevels. If
+    // there are none, nothing is emitted, so createLogObj (which calls new Date()
+    // on every call), filters and extensions would run for nothing. A disabled
+    // namespace is a common hot path.
+    if (emitLevelCheckFailed && !this.hasEmitLevelsReporter()) {
+      return false;
+    }
+
+    let logObj = this.createLogObj(level, args);
 
     for (const filter of this.filters) {
       if (filter.filter(logObj) === false) {
@@ -263,8 +279,6 @@ class Logger implements LoggerInterface {
     for (const extension of this.extensions) {
       logObj = extension.extend(logObj);
     }
-
-    const emitLevelCheckFailed = level > (this.level ?? Logger.level);
 
     for (const reporter of this.reporters) {
       if (emitLevelCheckFailed) {

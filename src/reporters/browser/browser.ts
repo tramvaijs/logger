@@ -1,20 +1,30 @@
 import type { LogObj, Reporter } from '../../logger.h';
+import type { BrowserReporterFormatter } from './formatters';
+import {
+  browserReporterPlainFormatter,
+  browserReporterStyledFormatter,
+} from './formatters';
+
+export type BrowserReporterOptions = {
+  /**
+   * Enables styling of log messages with CSS (`%c` console formatting).
+   *
+   * Disable it when logs are read from the console by external tools
+   * (e.g. Sentry console integrations) which cannot apply console styles
+   * and show raw `%c` placeholders and style strings instead.
+   *
+   * @default true
+   */
+  styled?: boolean;
+};
 
 export class BrowserReporter implements Reporter {
-  private defaultColor: string;
+  private formatter: BrowserReporterFormatter;
 
-  private levelColorMap: Record<number, string>;
-
-  private typeColorMap: Record<string, string>;
-
-  constructor() {
-    this.defaultColor = '#7f8c8d'; // Gray
-    this.levelColorMap = {
-      0: '#c00046', // Red
-      10: '#c0392b', // Red
-      20: '#f39c12', // Yellow
-      30: '#00BCD4', // Cyan
-    };
+  constructor({ styled = true }: BrowserReporterOptions = {}) {
+    this.formatter = styled
+      ? browserReporterStyledFormatter
+      : browserReporterPlainFormatter;
   }
 
   log(logObj: LogObj) {
@@ -30,30 +40,7 @@ export class BrowserReporter implements Reporter {
               console.groupEnd();
             };
 
-    // Styles
-    const color = this.levelColorMap[logObj.level] || this.defaultColor;
-    const style = `
-      background: ${color};
-      border-radius: 0.5em;
-      color: white;
-      font-weight: bold;
-      padding: 2px 0.5em;
-    `;
-
-    const badge = `%c${[logObj.name, logObj.type].filter(Boolean).join(':')}`;
-
     // Log to the console
-    if (typeof logObj.args[0] === 'string') {
-      consoleLogFn.call(
-        console,
-        `${badge}%c ${logObj.args[0]}`,
-        style,
-        // Empty string as style resets to default console style
-        '',
-        ...logObj.args.slice(1)
-      );
-    } else {
-      consoleLogFn.call(console, badge, style, ...logObj.args);
-    }
+    consoleLogFn.call(console, ...this.formatter(logObj));
   }
 }

@@ -209,6 +209,14 @@ By default, bundled [RemoteReporter](#RemoteReporter) use this property for logs
 
 Standard reporter to show logs in browser
 
+By default, log messages are styled with CSS (`%c` console formatting). If logs are collected from the browser console by external tools (e.g. Sentry console integration), such tools cannot apply console styles and show raw `%c` placeholders and style strings instead. In that case styling can be disabled:
+
+```tsx
+import { logger, BrowserReporter } from '@tinkoff/logger';
+
+logger.setReporters([new BrowserReporter({ styled: false })]);
+```
+
 #### NodeDevReporter
 
 Standard reporter to showing logs in the server console with handy formatting
